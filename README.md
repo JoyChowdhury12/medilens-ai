@@ -6,17 +6,23 @@ the normal range and why, which specialist to see and how soon, plus trends over
 > MediLens gives information only. It is not a diagnosis or treatment. Please see a doctor before deciding anything.
 
 Capstone project, SE-331, Daffodil International University (Fall 2026).
-Team: Joy Roy Chowdhury, GM Sabbir Ahmed, Mollah Abu Saif Kiron. Supervisor: Md. Rashedul Alam.
+Team: Joy Roy Chowdhury, GM Sabbir Ahmed, Mollah Abu Saif Kiron. Supervisor: Md. Rashedul Alam (Lecturer, Dept. of SWE, DIU).
+
+## Demo video
+
+[![MediLens demo video](https://img.youtube.com/vi/rM6FKK29glg/maxresdefault.jpg)](https://youtu.be/rM6FKK29glg)
+
+▶ Watch on YouTube: **https://youtu.be/rM6FKK29glg** (2 minutes, Bangla narration)
 
 ## The AI part is built by us, with no external AI API
 
 ```
-Photo/PDF ─► OpenCV ─► Tesseract OCR ─► our rule-based extractor ─► user confirms values
+Photo/PDF ─► OpenCV ─► RapidOCR + Tesseract (voted) ─► our rule-based extractor ─► user confirms values
           ─► our range engine (decides every status) ─► specialist rules ─► Bangla explanation + safety filter
 ```
 
 - The **rule engine always decides** normal / borderline / low / high / critical. A language model never decides a status.
-- A small open-source LLM (Qwen, fine-tuned with LoRA and served locally with Ollama) is planned only for wording the
+- A small open-source LLM (Qwen3-4B, fine-tuned by us with LoRA and served locally with Ollama) only rewords the
   Bangla explanation. If it is off or fails, the template explanations are used.
 - A safety filter blocks any medicine or dose advice.
 
@@ -59,6 +65,8 @@ npm install && npm run start:dev
 cd frontend && cp .env.example .env.local
 npm install && npm run dev
 ```
+
+On Windows you can also start or stop everything with one command: `.\start-medilens.ps1` / `.\stop-medilens.ps1`.
 
 Settings go in `.env` files. They are never committed; only the `.env.example` files are.
 For "Sign in with Google", put your own `GOOGLE_CLIENT_ID` in `backend/.env`.
