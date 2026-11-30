@@ -55,7 +55,7 @@ MediLens picks the OCR pipeline when it starts (`medilens/hardware.py`). `GET /h
 
 **GPU setup** (RTX 20xx or newer with 6 GB+, e.g. RTX 5070; RTX 50xx needs NVIDIA driver 570 or newer):
 ```bat
-venvScriptsctivate
+venv\Scripts\activate
 pip uninstall -y onnxruntime
 pip install -r requirements-gpu.txt
 ```
