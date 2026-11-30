@@ -31,7 +31,7 @@ def _load_env_file(path: Path) -> None:
 
 _load_env_file(ROOT / ".env")
 from medilens import local_model  # noqa: E402
-from medilens.pipeline import explain_with_ai, extract_from_image, extract_from_pdf, extract_from_text, interpret  # noqa: E402
+from medilens.pipeline import RetakePhoto, explain_with_ai, extract_from_image, extract_from_pdf, extract_from_text, interpret  # noqa: E402
 
 @asynccontextmanager
 async def lifespan(_app):
@@ -94,6 +94,9 @@ async def extract_image(file: UploadFile = File(...)):
         if file.content_type == "application/pdf":
             return extract_from_pdf(data)
         return extract_from_image(data)
+    except RetakePhoto as e:
+        # 422 + code "retake": the website shows "please retake the photo" with tips, instead of an error.
+        raise HTTPException(422, {"code": "retake", "message": str(e), "confidence": e.confidence, "engine": e.engine})
     except ValueError as e:
         raise HTTPException(400, str(e))
 

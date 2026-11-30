@@ -70,9 +70,24 @@ def _vision_read(image_bytes: bytes, lines: list):
     return records
 
 
-def _read_photo(image_bytes: bytes):
-    """Read a photo several ways and vote. Stops early when two reads agree on everything (clean photo, ~5 s);
-    a blurry or damaged photo gets more reads (up to 6) so the vote has more to go on."""
+# Retake early: if the FIRST read is this unsure on average, the photo is too blurry or shaky to read safely.
+# Measured on the 48 damaged sample photos (dataset/robustness): heavy blur and shake score 0.49-0.74 on the GPU
+# reader and 0.37-0.59 on the CPU reader; every readable kind of photo scores 0.90+ (GPU) and 0.70+ (CPU).
+# Reading those photos anyway took 6-7 s and gave mostly missing or wrong values. Tesseract has no limit.
+RETAKE_BELOW = {"gpu": 0.82, "rapid": 0.65}
+
+
+class RetakePhoto(ValueError):
+    """The photo cannot be read safely: the person should take it again."""
+    def __init__(self, confidence: float, engine: str):
+        super().__init__("The photo is too blurry or shaky to read safely. Please take it again.")
+        self.confidence, self.engine = confidence, engine
+
+
+def _read_photo(image_bytes: bytes, retake_check: bool = False):
+    """Read a photo several ways and vote. Stops early when two reads agree on everything (clean photo, ~1 s);
+    a damaged photo gets more reads (up to 6) so the vote has more to go on. With retake_check, a photo whose first
+    read is too unsure is not read further: RetakePhoto is raised instead."""
     quality, passes = ocr_image_passes(image_bytes)
     reads, all_lines = [], []
     while True:
@@ -80,6 +95,10 @@ def _read_photo(image_bytes: bytes):
         if item is None:
             break
         engine, lines = item
+        if retake_check and not reads and engine in RETAKE_BELOW:
+            conf = sum(l.confidence for l in lines) / len(lines) if lines else 0.0
+            if conf < RETAKE_BELOW[engine]:
+                raise RetakePhoto(round(conf, 2), engine)
         all_lines += lines
         recs = extract(lines)
         for r in recs:
@@ -107,7 +126,7 @@ def _read_photo(image_bytes: bytes):
 
 
 def extract_from_image(image_bytes: bytes) -> dict:
-    quality, lines, records_rules = _read_photo(image_bytes)
+    quality, lines, records_rules = _read_photo(image_bytes, retake_check=True)
     ocr_text = "\n".join(l.text for l in lines)
     records, extractor = None, "rules"
     if local_model.extract_enabled():
