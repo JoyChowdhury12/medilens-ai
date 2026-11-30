@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes, randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import { join } from 'path';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { AiService } from '../ai/ai.service';
 import { Profile, Reminder, Report, TestResult } from '../entities';
 import { ProfilesService } from '../profiles/profiles.service';
@@ -25,6 +25,17 @@ function sniff(buf: Buffer): { mime: string; ext: string } | null {
   return null;
 }
 
+const ROUTINE_BN = 'আবার পরীক্ষা করে দেখুন: ';
+const DOCTOR_BN = 'ডাক্তারের সাথে কথা বলুন: ';
+
+/** An automatic reminder's text in Bangla and English; the website shows the one for the chosen language. */
+export function reminderTitles(routine: boolean, namesBn: string[], namesEn: string[]) {
+  return {
+    title: (routine ? ROUTINE_BN : DOCTOR_BN) + namesBn.join(', '),
+    titleEn: (routine ? 'Test again: ' : 'Talk to a doctor about: ') + namesEn.join(', '),
+  };
+}
+
 @Injectable()
 export class ReportsService implements OnModuleInit {
   private uploadDir: string;
@@ -43,6 +54,21 @@ export class ReportsService implements OnModuleInit {
   async onModuleInit() {
     await this.reports.update({ aiPending: true }, { aiPending: false }).catch(() => undefined);
     await this.results.update({ aiState: In(['waiting', 'writing']) as any }, { aiState: 'kept' }).catch(() => undefined);
+    await this.addEnglishReminderTitles().catch((e) => this.log.warn(`English reminder titles skipped: ${e?.message ?? e}`));
+  }
+
+  /** Automatic reminders made before titles were stored in English too: rebuild the English text from the report. */
+  private async addEnglishReminderTitles() {
+    const old = await this.reminders.find({ where: { titleEn: IsNull(), reportId: Not(IsNull()) } });
+    const order: Record<string, number> = { critical: 0, high: 1, low: 1, borderline: 2 };
+    for (const rem of old) {
+      const routine = rem.title.startsWith(ROUTINE_BN);
+      if (!routine && !rem.title.startsWith(DOCTOR_BN)) continue;          // the person changed the text: leave it
+      const off = (await this.results.find({ where: { reportId: rem.reportId! } }))
+        .filter((r) => r.status !== 'normal').sort((a, b) => order[a.status] - order[b.status]).slice(0, 4);
+      if (!off.length) continue;
+      await this.reminders.update({ id: rem.id }, { titleEn: reminderTitles(routine, [], off.map((r) => r.name)).titleEn });
+    }
   }
 
   // ---------- step 1: upload and let the AI read it ----------
@@ -153,10 +179,10 @@ export class ReportsService implements OnModuleInit {
     const urgency = out.next_step?.urgency;
     const days = ({ urgent: 3, soon: 14, routine: 90 } as Record<string, number>)[urgency];
     if (!days) return null;
-    const names = out.results.filter((r: any) => r.status !== 'normal').map((r: any) => r.name_bn || r.name).slice(0, 4).join(', ');
-    const title = urgency === 'routine' ? `আবার পরীক্ষা করে দেখুন: ${names}` : `ডাক্তারের সাথে কথা বলুন: ${names}`;
+    const off = out.results.filter((r: any) => r.status !== 'normal').slice(0, 4);
+    const { title, titleEn } = reminderTitles(urgency === 'routine', off.map((r: any) => r.name_bn || r.name), off.map((r: any) => r.name));
     const due = new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
-    return { userId, profileId: profile.id, title, dueDate: due, reportId: report.id, done: false };
+    return { userId, profileId: profile.id, title, titleEn, dueDate: due, reportId: report.id, done: false };
   }
 
   // ---------- reading ----------

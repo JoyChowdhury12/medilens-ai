@@ -15,7 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtDate, today } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useChartColors } from '@/lib/theme';
-import { HistoryItem, Reminder, Trend } from '@/lib/types';
+import { HistoryItem, Reminder, Trend, reminderText } from '@/lib/types';
 
 const ORDER: Record<string, number> = { critical: 0, high: 1, low: 1, borderline: 2, normal: 3 };
 
@@ -242,7 +242,7 @@ export default function Home() {
             <ul className="mt-2">
               {reminders.map((r) => (
                 <li key={r.id} className="border-t border-line py-2.5 first:border-0">
-                  <div>{r.title}</div>
+                  <div>{reminderText(r, lang)}</div>
                   <div className={`text-sm ${r.dueDate < today() ? 'font-medium text-bad' : 'text-muted'}`}>
                     {fmtDate(r.dueDate, lang)}{r.dueDate < today() ? ` · ${t('overdue')}` : ''}
                   </div>

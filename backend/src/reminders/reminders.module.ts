@@ -31,7 +31,9 @@ export class RemindersService {
   }
 
   async update(userId: string, id: string, dto: UpdateReminderDto) {
-    return this.repo.save(Object.assign(await this.owned(userId, id), dto));
+    const rem = Object.assign(await this.owned(userId, id), dto);
+    if (dto.title !== undefined) rem.titleEn = null;      // the person's own words now: show them as written
+    return this.repo.save(rem);
   }
 
   async remove(userId: string, id: string) {

@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, today } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { Reminder } from '@/lib/types';
+import { Reminder, reminderText } from '@/lib/types';
 
 export default function RemindersPage() {
   const { t, lang } = useT();
@@ -56,7 +56,7 @@ export default function RemindersPage() {
               <li key={r.id} className="flex items-start gap-3 border-t border-line py-3 first:border-0">
                 <input type="checkbox" className="mt-1 h-5 w-5 min-h-0" checked={r.done} onChange={() => toggle(r)} aria-label={t('done')} />
                 <div className="flex-1">
-                  <div className={r.done ? 'text-muted line-through' : ''}>{r.title}</div>
+                  <div className={r.done ? 'text-muted line-through' : ''}>{reminderText(r, lang)}</div>
                   <div className={`text-sm ${late ? 'font-medium text-bad' : 'text-muted'}`}>{fmtDate(r.dueDate, lang)}{late ? ` · ${t('overdue')}` : ''}</div>
                 </div>
                 <button className="rounded p-2 text-muted hover:bg-wash hover:text-bad" onClick={() => del(r)} aria-label={t('remove')}><Icon name="trash" size={18} /></button>

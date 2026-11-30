@@ -93,7 +93,10 @@ export class Reminder {
   @Index() @Column() userId: string;
   @Column() profileId: string;
   @ManyToOne(() => Profile, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'profileId' }) profile: Profile;
+  /** Bangla text (or whatever the person typed) */
   @Column() title: string;
+  /** English text of an automatic reminder; null for reminders the person wrote themselves */
+  @Column({ type: 'varchar', nullable: true }) titleEn: string | null;
   @Column({ type: 'date' }) dueDate: string;
   @Column({ default: false }) done: boolean;
   @Column({ type: 'varchar', nullable: true }) reportId: string | null;

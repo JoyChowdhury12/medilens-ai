@@ -24,7 +24,9 @@ export interface HistoryItem {
   id: string; status: string; reportDate: string | null; labName: string | null; createdAt: string;
   testCount: number; flaggedCount: number; urgency: string | null; summaryBn: string | null;
 }
-export interface Reminder { id: string; profileId: string; title: string; dueDate: string; done: boolean }
+export interface Reminder { id: string; profileId: string; title: string; titleEn?: string | null; dueDate: string; done: boolean }
+/** A reminder's text in the chosen language (reminders the person wrote are shown as written). */
+export const reminderText = (r: Reminder, lang: string) => (lang === 'en' && r.titleEn ? r.titleEn : r.title);
 export interface Trend {
   code: string; name: string; nameBn: string; unit: string; trend: string; trendBn: string;
   points: { date: string; value: number; status: Status; rangeLow: number | null; rangeHigh: number | null }[];
