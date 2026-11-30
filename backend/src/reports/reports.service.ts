@@ -54,7 +54,14 @@ export class ReportsService implements OnModuleInit {
   async onModuleInit() {
     await this.reports.update({ aiPending: true }, { aiPending: false }).catch(() => undefined);
     await this.results.update({ aiState: In(['waiting', 'writing']) as any }, { aiState: 'kept' }).catch(() => undefined);
+    await this.removeOrphanReminders().catch((e) => this.log.warn(`Orphan reminder clean-up skipped: ${e?.message ?? e}`));
     await this.addEnglishReminderTitles().catch((e) => this.log.warn(`English reminder titles skipped: ${e?.message ?? e}`));
+  }
+
+  /** Reports deleted before reminders were deleted with them left their automatic reminder behind: remove those. */
+  private async removeOrphanReminders() {
+    await this.reminders.createQueryBuilder().delete()
+      .where('"reportId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.id::text = "reportId")').execute();
   }
 
   /** Automatic reminders made before titles were stored in English too: rebuild the English text from the report. */
@@ -209,7 +216,10 @@ export class ReportsService implements OnModuleInit {
 
   async remove(userId: string, reportId: string) {
     const r = await this.getOwned(userId, reportId);
-    await this.reports.remove(r);
+    await this.ds.transaction(async (tx) => {
+      await tx.delete(Reminder, { reportId });       // its automatic follow-up reminder goes with it
+      await tx.remove(r);
+    });
     if (r.fileMime !== DEMO_MIME) await fs.rm(r.filePath, { force: true });
     return { deleted: true };
   }

@@ -130,8 +130,12 @@ describe('MediLens backend', () => {
     await request(http).get(`/reports/${reportId}/summary.pdf`).set(auth(otherToken)).expect(404);
   });
 
-  it('deletes a report', async () => {
+  it('deletes a report together with its automatic reminder', async () => {
+    const before = (await request(http).get(`/reminders?profileId=${motherId}`).set(auth())).body;
+    expect(before.some((r: any) => r.reportId === reportId)).toBe(true);
     await request(http).delete(`/reports/${reportId}`).set(auth()).expect(200);
     await request(http).get(`/reports/${reportId}`).set(auth()).expect(404);
+    const after = (await request(http).get(`/reminders?profileId=${motherId}`).set(auth())).body;
+    expect(after.some((r: any) => r.reportId === reportId)).toBe(false);
   });
 });
