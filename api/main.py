@@ -58,12 +58,25 @@ class InterpretIn(BaseModel):
     tests: List[ConfirmedTest]
 
 
+@app.on_event("startup")
+def load_gpu_ocr():
+    """High-end PC: load the GPU OCR models in the background, so the first photo is fast too."""
+    from medilens import hardware
+    if hardware.ocr_mode()[0] == "gpu":
+        import threading
+        from medilens import ocr_gpu
+        threading.Thread(target=ocr_gpu.warm_up, daemon=True).start()
+
+
 @app.get("/health")
 def health():
-    from medilens import ocr
+    from medilens import hardware, ocr, ocr_gpu, ocr_vl
     ocr.rapid_available()
     return {"status": "ok", "fine_tuned_model": "on" if local_model.enabled() else "off (using rules and templates)",
-            "ocr": {"deep_learning_reader_installed": ocr.STATUS["rapid_installed"], "problem": ocr.STATUS["rapid_error"],
+            "ocr": {"pipeline": hardware.summary(),
+                    "gpu_reader": dict(ocr_gpu.STATUS),
+                    "vision_table_reader": {"on": ocr_vl.enabled(), **ocr_vl.STATUS},
+                    "deep_learning_reader_installed": ocr.STATUS["rapid_installed"], "problem": ocr.STATUS["rapid_error"],
                     "last_photo_read_with": ocr.STATUS["last_engine"]}}
 
 

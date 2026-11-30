@@ -91,7 +91,10 @@ def read_lines_gpu(img: np.ndarray, width: int = 2000) -> list:
 def warm_up():
     """Load the models onto the GPU at start-up, so the first photo is not slow. Errors are only logged."""
     try:
-        read_lines_gpu(np.full((200, 600, 3), 255, np.uint8), width=600)
+        import cv2
+        page = np.full((200, 600, 3), 255, np.uint8)
+        cv2.putText(page, "Haemoglobin 12.5 g/dL", (20, 110), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 0), 2)
+        read_lines_gpu(page, width=600)
     except Exception as e:
         STATUS["error"] = f"warm-up failed: {e!r}"
         log.exception("GPU OCR warm-up failed")

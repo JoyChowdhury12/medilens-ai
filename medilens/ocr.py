@@ -1,4 +1,6 @@
-"""Step 1 of the AI pipeline: clean the photo with OpenCV, then read text with Tesseract OCR.
+"""Step 1 of the AI pipeline: clean the photo with OpenCV, then read the text.
+
+Readers, best first: GPU models (ocr_gpu.py, high-end PCs only), RapidOCR on the CPU, Tesseract.
 
 Everything runs locally; nothing is sent to any external service.
 """
@@ -250,6 +252,20 @@ def ocr_image_passes(data: bytes):
     quality = quality_check(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
     def reads():
         # Order matters: the reads most likely to be right come first, and reading stops once the reads agree.
+        # High-end PC: the large GPU models first (~0.4 s each). Only a photo they cannot agree on goes on to the
+        # CPU reads below, which still add useful votes because they make different mistakes.
+        from . import hardware
+        if hardware.ocr_mode()[0] == "gpu":
+            from . import ocr_gpu
+            if ocr_gpu.available():
+                try:
+                    for width in (2000, 1400, 2600):
+                        lines = ocr_gpu.read_lines_gpu(img, width)
+                        STATUS["last_engine"] = f"gpu ({ocr_gpu.STATUS['model']})"
+                        yield "gpu", lines
+                except Exception as e:
+                    ocr_gpu.STATUS["error"] = f"run failed: {e!r}"
+                    logging.getLogger("medilens").exception("GPU OCR failed, using the CPU readers")
         rapid_ok = rapid_available()
         if rapid_ok:
             try:

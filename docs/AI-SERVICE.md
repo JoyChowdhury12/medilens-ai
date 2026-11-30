@@ -42,6 +42,39 @@ Photo ──► OpenCV cleanup ──► Tesseract OCR ──► Extractor ─�
    (On macOS/Linux: `python3 -m venv venv`, `source venv/bin/activate`, and install Tesseract with
    `brew install tesseract` or `sudo apt install tesseract-ocr`; no `TESSERACT_CMD` needed.)
 
+## Two OCR pipelines: low-end PC and high-end PC (GPU)
+
+MediLens picks the OCR pipeline when it starts (`medilens/hardware.py`). `GET /health` shows which one is in use and why.
+
+| | Low-end PC (default) | High-end PC with NVIDIA GPU |
+| --- | --- | --- |
+| Reader | RapidOCR mobile models on the CPU, Tesseract as fallback | PP-OCRv5 **server** models on the GPU (`medilens/ocr_gpu.py`), CPU readers only for photos the GPU reads disagree on |
+| Table reader | – | optional local vision model (`medilens/ocr_vl.py`); a value is kept only if an OCR row with the same test shows the same number |
+| Turning text into values | rules (`extract_rules.py`) + voting | the same rules + voting; GPU and vision reads count double |
+| Extra install | nothing | `requirements-gpu.txt` |
+
+**GPU setup** (RTX 20xx or newer with 6 GB+, e.g. RTX 5070; RTX 50xx needs NVIDIA driver 570 or newer):
+```bat
+venv\Scriptsctivate
+pip uninstall -y onnxruntime
+pip install -r requirements-gpu.txt
+```
+CUDA and cuDNN come with pip; no CUDA Toolkit install is needed. The models (~100 MB) download on the first run.
+`MEDILENS_OCR_MODE=auto|gpu|cpu` in `.env` chooses the pipeline (`auto` uses the GPU only when it works).
+
+**Optional vision table reader:** install Ollama, run `ollama pull qwen2.5vl:7b`, then set `MEDILENS_OCR_VL_MODEL=qwen2.5vl:7b`
+in `.env`. Any local OpenAI-compatible server works (`MEDILENS_OCR_VL_URL`). It adds about 1–3 s per photo.
+
+**Measured** on the 48 damaged sample photos (`dataset/robustness`), one read per photo, RTX 5070:
+
+| Reader | Values right | Values wrong | Seconds per photo |
+| --- | --- | --- | --- |
+| CPU: RapidOCR mobile | 77.2% | 29 | 1.8 |
+| GPU: PP-OCRv5 server (default) | 82.2% | 12 | 0.4 |
+| GPU: PP-OCRv6 medium | 76.6% | 116 | 0.5 |
+
+The full `/extract` call (several reads + voting) takes about 0.8 s per photo on the GPU.
+
 ## Run it
 
 **1. Run the tests** (should say `19 passed`):

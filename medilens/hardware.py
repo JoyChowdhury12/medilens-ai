@@ -41,6 +41,7 @@ def onnx_gpu_providers() -> tuple:
     """GPU providers onnxruntime can use here ("TensorrtExecutionProvider", "CUDAExecutionProvider")."""
     try:
         import onnxruntime as ort
+        ort.set_default_logger_severity(3)        # hide onnxruntime's harmless start-up warnings, keep errors
         if hasattr(ort, "preload_dlls"):          # onnxruntime-gpu: load CUDA/cuDNN installed with pip (nvidia-* packages)
             try:
                 ort.preload_dlls()

@@ -39,7 +39,10 @@ def _records_from_model(items, lines):
 
 HARD_TO_READ = ("Some values were hard to read. Please compare every value with the paper report, "
                 "or retake the photo flat, in good light and without shaking.")
-RAPID_WEIGHT = 1.5   # in a vote, one read by the deep-learning reader counts a bit more than one Tesseract read
+# In a vote, one read by a deep-learning reader counts more than one Tesseract read (1.0).
+WEIGHTS = {"rapid": 1.5,   # RapidOCR mobile models on the CPU
+           "gpu": 2.0,     # PP-OCRv5 server models on the GPU (fewest wrong values in the robustness test)
+           "vision": 2.0}  # vision-model table read, only values the OCR rows confirm (ocr_vl.cross_check)
 
 
 def _disagreements(reads) -> int:
@@ -51,6 +54,20 @@ def _disagreements(reads) -> int:
         if None in values or len({round(v, 2) for v in values}) > 1:
             n += 1
     return n
+
+
+def _vision_read(image_bytes: bytes, lines: list):
+    """GPU PCs with a vision model set up (ocr_vl.py): one more vote, from the model's read of the whole table.
+    Only values that an OCR row confirms are in it, so it can break a tie between OCR reads but never add a number
+    no OCR read saw."""
+    from . import hardware, ocr_vl
+    if hardware.ocr_mode()[0] != "gpu" or not ocr_vl.enabled():
+        return None
+    from .ocr import load_image
+    records = ocr_vl.read_table(load_image(image_bytes), lines)
+    for r in records or []:
+        r["_w"] = WEIGHTS["vision"]
+    return records
 
 
 def _read_photo(image_bytes: bytes):
@@ -66,7 +83,7 @@ def _read_photo(image_bytes: bytes):
         all_lines += lines
         recs = extract(lines)
         for r in recs:
-            r["_w"] = RAPID_WEIGHT if engine == "rapid" else 1.0
+            r["_w"] = WEIGHTS.get(engine, 1.0)
         reads.append(recs)
         records = merge_records(*reads)
         mean_conf = sum(r["confidence"] for r in records) / len(records) if records else 0
@@ -76,6 +93,9 @@ def _read_photo(image_bytes: bytes):
             break
         if len(reads) >= 6:
             break
+    vision = _vision_read(image_bytes, all_lines)
+    if vision:
+        reads.append(vision)
     merged = merge_records(*reads)
     for r in merged:
         r.pop("_w", None)
