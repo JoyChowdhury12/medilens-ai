@@ -86,8 +86,35 @@ def extract_enabled() -> bool:
     return enabled() and os.getenv("MEDILENS_MODEL_EXTRACT") == "1"
 
 
+_STATUS_TTL = 60.0              # seconds a model check is trusted before asking Ollama again
+_status_cache = {"at": -1e9, "value": (False, "not checked")}
+
+
+def status() -> tuple:
+    """(on, reason): is our model really there? Asks Ollama which models it has (cached for a minute).
+    Only an address on this computer is allowed, so report data never leaves it."""
+    import time
+    if not MODEL_URL:
+        return False, "off: MEDILENS_MODEL_URL is empty (template explanations are used)"
+    if not MODEL_URL.startswith(("http://localhost", "http://127.0.0.1")):
+        return False, "off: MEDILENS_MODEL_URL must be on this computer (localhost)"
+    now = time.monotonic()
+    if now - _status_cache["at"] < _STATUS_TTL:
+        return _status_cache["value"]
+    try:
+        with urllib.request.urlopen(f"{MODEL_URL}/api/tags", timeout=3) as resp:
+            names = {m.get("name", "") for m in json.loads(resp.read()).get("models", [])}
+        wanted = {MODEL_NAME, MODEL_NAME + ":latest"} if ":" not in MODEL_NAME else {MODEL_NAME}
+        value = (True, f"on: {MODEL_NAME}") if names & wanted else             (False, f"off: model '{MODEL_NAME}' is not installed in Ollama (see training/README.md)")
+    except Exception:
+        value = (False, f"off: Ollama is not running at {MODEL_URL}")
+    _status_cache.update(at=now, value=value)
+    return value
+
+
 def enabled() -> bool:
-    return MODEL_URL.startswith(("http://localhost", "http://127.0.0.1"))
+    """True only when the model really answers: otherwise the website does not wait for AI-written text."""
+    return status()[0]
 
 
 def _generate(prompt: str, timeout: int = 60) -> Optional[str]:

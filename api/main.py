@@ -74,7 +74,7 @@ class InterpretIn(BaseModel):
 def health():
     from medilens import hardware, ocr, ocr_gpu, ocr_vl
     ocr.rapid_available()
-    return {"status": "ok", "fine_tuned_model": "on" if local_model.enabled() else "off (using rules and templates)",
+    return {"status": "ok", "fine_tuned_model": local_model.status()[1],
             "ocr": {"pipeline": hardware.summary(),
                     "gpu_reader": dict(ocr_gpu.STATUS),
                     "vision_table_reader": {"on": ocr_vl.enabled(), **ocr_vl.STATUS},

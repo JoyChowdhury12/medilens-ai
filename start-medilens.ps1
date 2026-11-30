@@ -73,7 +73,9 @@ else {
 Step "Health check"
 try {
   $h = Invoke-RestMethod http://localhost:8000/health -TimeoutSec 8
-  Ok ("AI service ok. Fine-tuned model: " + $(if ($h.fine_tuned_model -eq 'on') { 'ON' } else { 'off (templates will be used)' }))
+  Ok "AI service ok"
+  if ("$($h.fine_tuned_model)".StartsWith('on')) { Ok "Fine-tuned model: $($h.fine_tuned_model)" }
+  else { Warn "Fine-tuned model $($h.fine_tuned_model). Template explanations will be used." }
 } catch { Warn "Could not read http://localhost:8000/health" }
 
 # 7. Optional public link (Cloudflare Tunnel)

@@ -34,3 +34,34 @@ def test_extract_sample_image():
     assert r.status_code == 200
     codes = {t["code"] for t in r.json()["tests"]}
     assert len(codes) >= 5
+
+
+# ---------- is the fine-tuned model really there? ----------
+def _tags(monkeypatch, models=None, fail=False):
+    import io, json, urllib.request
+    from medilens import local_model
+    monkeypatch.setattr(local_model, "MODEL_URL", "http://localhost:11434")
+    monkeypatch.setattr(local_model, "MODEL_NAME", "medilens-qwen")
+    local_model._status_cache["at"] = -1e9
+    def fake(url, timeout=0):
+        if fail:
+            raise OSError("connection refused")
+        return io.BytesIO(json.dumps({"models": [{"name": n} for n in models]}).encode())
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    return local_model
+
+
+def test_model_off_when_not_installed(monkeypatch):
+    lm = _tags(monkeypatch, models=[])
+    on, reason = lm.status()
+    assert not on and "not installed" in reason and not lm.enabled()
+
+
+def test_model_on_when_installed(monkeypatch):
+    lm = _tags(monkeypatch, models=["medilens-qwen:latest"])
+    assert lm.status() == (True, "on: medilens-qwen")
+
+
+def test_model_off_when_ollama_down(monkeypatch):
+    lm = _tags(monkeypatch, fail=True)
+    assert "not running" in lm.status()[1]
