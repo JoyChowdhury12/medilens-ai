@@ -4,6 +4,7 @@ Run:   uvicorn api.main:app --reload --port 8000
 Docs:  open http://localhost:8000/docs in your browser to try every endpoint.
 """
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Literal, Optional
 
@@ -32,7 +33,18 @@ _load_env_file(ROOT / ".env")
 from medilens import local_model  # noqa: E402
 from medilens.pipeline import explain_with_ai, extract_from_image, extract_from_pdf, extract_from_text, interpret  # noqa: E402
 
-app = FastAPI(title="MediLens AI Service", version="0.1.0",
+@asynccontextmanager
+async def lifespan(_app):
+    """High-end PC: load the GPU OCR models in the background at start-up, so the first photo is fast too."""
+    from medilens import hardware
+    if hardware.ocr_mode()[0] == "gpu":
+        import threading
+        from medilens import ocr_gpu
+        threading.Thread(target=ocr_gpu.warm_up, daemon=True).start()
+    yield
+
+
+app = FastAPI(lifespan=lifespan, title="MediLens AI Service", version="0.1.0",
               description="Reads English lab reports and explains results in Bangla. No external AI API is used.")
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -56,16 +68,6 @@ class InterpretIn(BaseModel):
     use_model: bool = True
     codes: Optional[List[str]] = None          # /explain: write only these (the website asks one at a time to show progress)
     tests: List[ConfirmedTest]
-
-
-@app.on_event("startup")
-def load_gpu_ocr():
-    """High-end PC: load the GPU OCR models in the background, so the first photo is fast too."""
-    from medilens import hardware
-    if hardware.ocr_mode()[0] == "gpu":
-        import threading
-        from medilens import ocr_gpu
-        threading.Thread(target=ocr_gpu.warm_up, daemon=True).start()
 
 
 @app.get("/health")
