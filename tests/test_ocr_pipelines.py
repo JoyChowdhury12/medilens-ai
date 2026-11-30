@@ -2,6 +2,7 @@
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,3 +93,52 @@ def test_gpu_pipeline_extracts_sample():
     out = pipeline.extract_from_image(SAMPLE.read_bytes())
     values = {t["code"]: t["value"] for t in out["tests"]}
     assert values["hemoglobin"] == 9.2 and values["wbc"] == 7.8
+
+
+# ---------- retake: too blurry or shaky to read ----------
+def _fake_passes(engine, conf):
+    def passes(_bytes):
+        lines = [OcrLine("Haemoglobin 9.2 g/dL 12.0 - 15.5", conf), OcrLine("Total WBC Count 7.8 K/uL 4.0 - 11.0", conf)]
+        return {"problems": []}, iter([(engine, lines), (engine, lines)])
+    return passes
+
+
+def test_retake_when_first_read_is_unsure(monkeypatch):
+    monkeypatch.setattr(pipeline, "ocr_image_passes", _fake_passes("gpu", 0.6))
+    with pytest.raises(pipeline.RetakePhoto) as e:
+        pipeline.extract_from_image(b"photo")
+    assert e.value.engine == "gpu" and e.value.confidence == 0.6
+
+
+def test_no_retake_for_a_readable_photo(monkeypatch):
+    monkeypatch.setattr(pipeline, "ocr_image_passes", _fake_passes("gpu", 0.95))
+    out = pipeline.extract_from_image(b"photo")
+    assert {t["code"] for t in out["tests"]} == {"hemoglobin", "wbc"}
+
+
+def test_cpu_reader_has_its_own_limit(monkeypatch):
+    monkeypatch.setattr(pipeline, "ocr_image_passes", _fake_passes("rapid", 0.72))   # fine for the CPU reader
+    assert pipeline.extract_from_image(b"photo")["tests"]
+    monkeypatch.setattr(pipeline, "ocr_image_passes", _fake_passes("tesseract", 0.3))  # Tesseract: no limit
+    pipeline.extract_from_image(b"photo")
+
+
+def test_api_answers_retake_with_422(monkeypatch):
+    from fastapi.testclient import TestClient
+    import api.main as main
+    def blurry(_):
+        raise pipeline.RetakePhoto(0.5, "gpu")
+    monkeypatch.setattr(main, "extract_from_image", blurry)
+    r = TestClient(main.app).post("/extract", files={"file": ("a.jpg", b"x", "image/jpeg")})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "retake"
+
+
+@gpu
+def test_shaky_sample_photo_gets_retake():
+    import cv2
+    from medilens.ocr import load_image
+    img = load_image(SAMPLE.read_bytes())
+    k = np.zeros((15, 15), np.float32); k[7, :] = 1 / 15        # 15 px sideways shake
+    ok, buf = cv2.imencode(".jpg", cv2.filter2D(img, -1, k))
+    with pytest.raises(pipeline.RetakePhoto):
+        pipeline.extract_from_image(buf.tobytes())

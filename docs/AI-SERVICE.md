@@ -84,6 +84,12 @@ Full `/extract` (several reads + voting, `dataset/robustness/bench.py`), same PC
 | Heavy blur / strong shake | ~0–11% | ~0–11% (a better photo is the only fix) |
 | **All 48 photos** | **79.9%, 3.7 s per photo** | **83.6%, 1.9 s per photo** |
 
+**Retake right away:** if the first read of a photo is too unsure (mean OCR confidence below 0.82 on the GPU reader,
+0.65 on the CPU reader), MediLens does not try to read it: `/extract` answers `422` with `code: "retake"` and the website asks
+for a new photo, with tips. On the 48 damaged photos this catches all 9 unreadable ones (heavy blur, shake) and none of the 39
+readable ones, in about 0.3 s on the GPU. A blur score (Laplacian) could not do this: it ranks a 15 px shake as sharper than a
+medium blur that reads 100%.
+
 Readable photos take 0.8 s on the GPU. Very damaged photos take longer (6–7 s) because the GPU reads disagree and the
 CPU readers are asked as well.
 
