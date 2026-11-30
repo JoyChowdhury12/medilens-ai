@@ -154,6 +154,22 @@ def read_lines(gray: np.ndarray, psm: int = 6) -> list:
     return result
 
 
+_TESSERACT_OK = None
+
+
+def tesseract_available() -> bool:
+    """Is tesseract.exe installed? Without it the Tesseract reads are skipped (they used to crash the request)."""
+    global _TESSERACT_OK
+    if _TESSERACT_OK is None:
+        try:
+            pytesseract.get_tesseract_version()
+            _TESSERACT_OK = True
+        except Exception:
+            _TESSERACT_OK = False
+            logging.getLogger("medilens").warning("Tesseract is not installed: only the deep-learning readers are used")
+    return _TESSERACT_OK
+
+
 _RAPID = None
 STATUS = {"rapid_installed": None, "rapid_error": None, "last_engine": None}   # shown by /health, helps when OCR looks wrong
 
@@ -277,14 +293,25 @@ def ocr_image_passes(data: bytes):
                 rapid_ok = False
                 STATUS["rapid_error"], STATUS["last_engine"] = f"run failed: {e!r}", "tesseract"
                 logging.getLogger("medilens").exception("RapidOCR failed, using Tesseract")
+        tess_ok = tesseract_available()
         specs = pass_specs(img)
-        g, psm = next(specs)
-        yield "tesseract", read_lines(g, psm)
+        if tess_ok:
+            g, psm = next(specs)
+            yield "tesseract", read_lines(g, psm)
         if rapid_ok:
             try:
                 yield "rapid", read_lines_rapid(img, 2600)
             except Exception:
                 pass
-        for g, psm in specs:
-            yield "tesseract", read_lines(g, psm)
-    return quality, reads()
+        if tess_ok:
+            for g, psm in specs:
+                yield "tesseract", read_lines(g, psm)
+
+    def reads_checked():
+        n = 0
+        for item in reads():
+            n += 1
+            yield item
+        if n == 0:   # not one reader could run: say so instead of "no tests found"
+            raise ValueError("No OCR reader is working on the server (RapidOCR failed and Tesseract is not installed).")
+    return quality, reads_checked()
