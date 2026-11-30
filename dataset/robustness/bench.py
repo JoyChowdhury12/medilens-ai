@@ -4,6 +4,13 @@ from pathlib import Path
 from collections import defaultdict
 D = Path(__file__).parent
 sys.path.insert(0, str(D.parent.parent))
+try:
+    import playwright  # noqa: F401  (make_samples.py imports it; only needed to MAKE the samples, not here)
+except ImportError:
+    import types
+    _pw = types.ModuleType("playwright"); _pw.async_api = types.ModuleType("playwright.async_api")
+    _pw.async_api.async_playwright = None
+    sys.modules.update({"playwright": _pw, "playwright.async_api": _pw.async_api})
 src = (D.parent.parent / "samples" / "monthly" / "make_samples.py").read_text().split("async def main")[0]
 ns = {"__file__": str(D.parent.parent / "samples" / "monthly" / "make_samples.py")}; exec(src, ns)
 from medilens import pipeline
@@ -19,10 +26,16 @@ def rng_ok(rec, ref):
 tag = sys.argv[1] if len(sys.argv) > 1 else "run"
 only = sys.argv[2:] 
 stats = defaultdict(lambda: [0, 0, 0, 0, 0.0])   # values ok, ranges ok, wrong values, total, seconds
+s_retake = defaultdict(int)                      # photos per kind of damage that got "please retake"
 for img in sorted((D / "imgs").glob("*.jpg")):
     m, case = img.stem.split("_", 1); m = int(m[1:])
     if only and case not in only: continue
-    t = time.time(); r = pipeline.extract_from_image(img.read_bytes()); dt = time.time() - t
+    t = time.time()
+    try:
+        r = pipeline.extract_from_image(img.read_bytes())
+    except pipeline.RetakePhoto:          # too blurry to read safely: the person is asked for a new photo
+        r = {"tests": []}; s_retake[case] += 1
+    dt = time.time() - t
     recs = {x["code"]: x for x in r["tests"]}
     s = stats[case]
     for code, (v, ref) in truths[m].items():
@@ -32,6 +45,6 @@ for img in sorted((D / "imgs").glob("*.jpg")):
             else: s[2] += 1
     s[4] += dt
     print(f"{img.stem:20s} values {sum(1 for c,(v,_) in truths[m].items() if c in recs and abs(recs[c]['value']-v)<.011)}/{len(truths[m])}  {dt:.0f}s", flush=True)
-rows = {c: {"values": round(100 * s[0] / s[3], 1), "ranges": round(100 * s[1] / s[3], 1), "wrong": s[2], "sec": round(s[4] / 3, 1)} for c, s in stats.items()}
+rows = {c: {"values": round(100 * s[0] / s[3], 1), "ranges": round(100 * s[1] / s[3], 1), "wrong": s[2], "sec": round(s[4] / 3, 1), "retake": s_retake[c]} for c, s in stats.items()}
 (D / f"result_{tag}.json").write_text(json.dumps(rows, indent=1))
 print(json.dumps(rows))

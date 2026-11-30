@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from medilens.pipeline import extract_from_image  # noqa: E402
+from medilens.pipeline import RetakePhoto, extract_from_image  # noqa: E402
 
 
 def close(a, b):
@@ -28,10 +28,14 @@ def close(a, b):
 def evaluate(folder: Path, limit=None):
     files = sorted(folder.glob("*.json"))[:limit]
     n_true = n_found = n_hit = n_value = n_range = n_full = 0
-    errors = []
+    errors, retakes = [], 0
     for jf in files:
         truth = {t["code"]: t for t in json.load(open(jf, encoding="utf-8"))["tests"]}
-        result = extract_from_image(open(jf.with_suffix(".jpg"), "rb").read())
+        try:
+            result = extract_from_image(open(jf.with_suffix(".jpg"), "rb").read())
+        except RetakePhoto:          # too blurry to read safely: counts as nothing found
+            retakes += 1
+            result = {"tests": []}
         found = {r["code"]: r for r in result["tests"]}
         n_true += len(truth)
         n_found += len(found)
@@ -52,6 +56,7 @@ def evaluate(folder: Path, limit=None):
     pct = lambda a, b: f"{100 * a / b:.1f}%" if b else "n/a"
     print(f"Reports evaluated : {len(files)}")
     print(f"Tests on reports  : {n_true}")
+    print(f"Asked for retake  : {retakes} photo(s)")
     print(f"Detection recall  : {pct(n_hit, n_true)}   precision: {pct(n_hit, n_found)}")
     print(f"Value accuracy    : {pct(n_value, n_true)}")
     print(f"Range accuracy    : {pct(n_range, n_true)}")
