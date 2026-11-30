@@ -1,4 +1,4 @@
-import { BadGatewayException, Global, Injectable, Module, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, Global, Injectable, Module, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 export interface ConfirmedTest {
@@ -20,6 +20,13 @@ export class AiService {
       res = await fetch(this.base + path, { ...init, signal: AbortSignal.timeout(timeoutMs) });
     } catch {
       throw new ServiceUnavailableException('The report reader is not available right now. Please try again shortly.');
+    }
+    if (res.status === 422) {
+      // The photo is too blurry or shaky to read safely: pass "retake" on, so the website can ask for a new photo.
+      const body: any = await res.json().catch(() => ({}));
+      if (body.detail?.code === 'retake') {
+        throw new UnprocessableEntityException({ statusCode: 422, code: 'retake', message: body.detail.message });
+      }
     }
     if (res.status === 400) {
       const body: any = await res.json().catch(() => ({}));

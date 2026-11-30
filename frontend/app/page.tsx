@@ -32,6 +32,7 @@ export default function Home() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [retake, setRetake] = useState(false);   // the last photo was too blurry or shaky to read
 
   useEffect(() => {
     if (!current) return;
@@ -45,7 +46,7 @@ export default function Home() {
   async function upload(file?: File) {
     if (!file || !current) return;
     if (!/^(image\/(jpeg|png)|application\/pdf)$/.test(file.type)) { toast(t('badFileType'), 'error'); return; }
-    setBusy(true);
+    setBusy(true); setRetake(false);
     const form = new FormData();
     form.append('file', file);
     const started = Date.now();
@@ -53,7 +54,11 @@ export default function Home() {
       const r = await api<{ id: string }>(`/profiles/${current.id}/reports`, { form });
       recordDuration('upload', (Date.now() - started) / 1000);
       router.push(`/reports/${r.id}`);
-    } catch (e: any) { toast(e.message || t('genericError'), 'error'); setBusy(false); }
+    } catch (e: any) {
+      if (e.code === 'retake') setRetake(true);          // shown in the upload card, with tips, not as a short toast
+      else toast(e.message || t('genericError'), 'error');
+      setBusy(false);
+    }
     [fileInput, camInput].forEach((r) => { if (r.current) r.current.value = ''; });
   }
   async function loadDemo() {
@@ -100,6 +105,15 @@ export default function Home() {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-tint text-brand"><Icon name="upload" size={24} /></div>
             <h2 className="mt-3 text-xl">{drag ? t('dropHere') : t('uploadCta')}</h2>
             {!busy && <p className="mt-1 text-sm text-muted">{t('dropHint')}</p>}
+            {retake && !busy && (
+              <div role="alert" className="mx-auto mt-4 max-w-md rounded-lg border border-warn/50 bg-warn-tint p-4 text-left">
+                <p className="flex items-center gap-2 font-semibold text-warn"><Icon name="alert" size={20} />{t('retakeTitle')}</p>
+                <p className="mt-1 text-sm">{t('retakeText')}</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                  {['retakeTip1', 'retakeTip2', 'retakeTip3'].map((k) => <li key={k}>{t(k)}</li>)}
+                </ul>
+              </div>
+            )}
             {busy ? (
               <LoadingPanel kind="upload" />
             ) : (

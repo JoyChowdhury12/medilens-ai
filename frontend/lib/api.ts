@@ -1,7 +1,8 @@
 const BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); }
+  /** code: a machine-readable reason from the backend, e.g. "retake" when a photo is too blurry to read. */
+  constructor(message: string, public status: number, public code?: string) { super(message); }
 }
 
 export const getToken = () => { try { return localStorage.getItem('ml_token'); } catch { return null; } };
@@ -26,7 +27,7 @@ async function raw(path: string, init: RequestInit = {}) {
       setToken(null);
       if (typeof window !== 'undefined') window.location.href = '/login';
     }
-    throw new ApiError(msg || 'Request failed', res.status);
+    throw new ApiError(msg || 'Request failed', res.status, typeof body.code === 'string' ? body.code : undefined);
   }
   return res;
 }
