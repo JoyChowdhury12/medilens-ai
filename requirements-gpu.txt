@@ -1,0 +1,10 @@
+# Extra packages for a high-end PC with an NVIDIA GPU (RTX 20xx or newer, 6 GB+ VRAM; RTX 50xx needs driver 570+).
+# Install AFTER requirements.txt:
+#   pip install -r requirements.txt
+#   pip uninstall -y onnxruntime          # the CPU-only package; onnxruntime-gpu replaces it (same "import onnxruntime")
+#   pip install -r requirements-gpu.txt
+# The [cuda,cudnn] extra installs the CUDA and cuDNN libraries with pip: no CUDA Toolkit install is needed.
+# Low-end PCs: skip this file. MediLens then uses the CPU pipeline automatically.
+-r requirements.txt
+onnxruntime-gpu[cuda,cudnn]>=1.22
+rapidocr>=3.4           # RapidOCR 3: runs the large PP-OCRv5 server models (downloaded once, ~100 MB)

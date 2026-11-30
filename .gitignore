@@ -48,3 +48,6 @@ training/venv-train/
 
 .run-logs/
 .pytest_cache/
+
+# made by dataset/robustness/degrade.py
+dataset/robustness/imgs/
