@@ -73,7 +73,19 @@ in `.env`. Any local OpenAI-compatible server works (`MEDILENS_OCR_VL_URL`). It 
 | GPU: PP-OCRv5 server (default) | 82.2% | 12 | 0.4 |
 | GPU: PP-OCRv6 medium | 76.6% | 116 | 0.5 |
 
-The full `/extract` call (several reads + voting) takes about 0.8 s per photo on the GPU.
+Full `/extract` (several reads + voting, `dataset/robustness/bench.py`), same PC, Tesseract not installed:
+
+| Damage | CPU pipeline | GPU pipeline |
+| --- | --- | --- |
+| Clean, dark, shadow, tilt, perspective, noise, JPEG, phone mix | 96–100%, 3–4 s | **100%, 0.8 s** |
+| Medium blur (σ 2.5) | 81.3%, 9 wrong | **100%, 0 wrong** |
+| Very small photo (35%) | 89.3% | **96.0%** |
+| Shake 9 px | 10.7% | **30.7%** |
+| Heavy blur / strong shake | ~0–11% | ~0–11% (a better photo is the only fix) |
+| **All 48 photos** | **79.9%, 3.7 s per photo** | **83.6%, 1.9 s per photo** |
+
+Readable photos take 0.8 s on the GPU. Very damaged photos take longer (6–7 s) because the GPU reads disagree and the
+CPU readers are asked as well.
 
 ## Run it
 
