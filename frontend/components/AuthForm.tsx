@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 import Icon, { Logo } from './Icon';
 import GoogleButton from './GoogleButton';
+import RangeBar from './RangeBar';
 import { LangSwitch, ThemeToggle, SizeToggle } from './Shell';
 
 export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
@@ -58,9 +59,8 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                 <span className="inline-flex items-center gap-1 rounded-md bg-bad-tint px-2 py-0.5 text-sm font-medium text-bad"><Icon name="arrowDown" size={14} />{t('previewLow')}</span>
               </span>
             </div>
-            <div className="relative mt-3 h-2 rounded-full bg-line" aria-hidden="true">
-              <div className="absolute inset-y-0 left-[40%] right-[22%] rounded-full bg-ok/30" />
-              <div className="absolute -top-1 left-[24%] h-4 w-1 rounded bg-bad" />
+            <div className="mt-3">
+              <RangeBar value={9.1} low={12} high={15.5} status="low" />
             </div>
             <p className="mt-3 border-l-2 border-brand/30 pl-3 text-[15px] leading-relaxed">{t('previewText')}</p>
             <p className="mt-3 flex items-center gap-2 text-sm text-muted"><Icon name="user" size={16} />{t('previewDoctor')}</p>
