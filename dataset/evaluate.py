@@ -1,4 +1,4 @@
-"""Measure how accurately the pipeline reads reports, against ground truth.
+"""Evaluate how accurately the pipeline reads reports, against ground truth.
 
 Usage:
     python dataset/evaluate.py --data dataset/synthetic
@@ -8,7 +8,7 @@ Prints:
   - value accuracy: found tests whose value matches the truth
   - range accuracy: found tests whose printed range matches the truth
   - fully correct: name + value + range all correct (the main number for your report)
-Use the same script later to compare the baseline with your fine-tuned model.
+Use this script to compare the baseline with your fine-tuned model.
 """
 import argparse
 import json
@@ -61,12 +61,12 @@ def evaluate(folder: Path, limit=None):
     print(f"Value accuracy    : {pct(n_value, n_true)}")
     print(f"Range accuracy    : {pct(n_range, n_true)}")
     print(f"Fully correct     : {pct(n_full, n_true)}")
+
     if errors:
         print("\nFirst errors to study:")
         for e in errors[:15]:
             print("  -", e)
     return {"recall": n_hit / n_true if n_true else 0, "fully_correct": n_full / n_true if n_true else 0}
-
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
