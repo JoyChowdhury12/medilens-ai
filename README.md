@@ -75,3 +75,4 @@ For "Sign in with Google", put your own `GOOGLE_CLIENT_ID` in `backend/.env`.
 
 Reports are stored only on the server you run. Do not commit real patients' reports to this repository
 (`dataset/real/` and `backend/uploads/` are ignored on purpose).
+
